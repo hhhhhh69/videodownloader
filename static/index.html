@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VideoDL — 视频下载器</title>
+<style>
+/* ── Reset & Base ──────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --mint:        #4ecdc4;
+  --mint-deep:   #45b7aa;
+  --mint-light:  #e0f7f5;
+  --bg-from:     #f0faf9;
+  --bg-to:       #e8f5f3;
+  --card:        #ffffff;
+  --text:        #2c3e50;
+  --text-sub:    #546e7a;
+  --text-muted:  #90a4ae;
+  --border:      #e0e8e7;
+  --shadow:      0 2px 16px rgba(44,62,80,0.06);
+  --shadow-lg:   0 8px 40px rgba(44,62,80,0.10);
+  --radius-card: 20px;
+  --radius-btn:  12px;
+  --radius-in:   12px;
+  --font:         -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --mono:         "SF Mono", "Cascadia Code", "Consolas", "Courier New", monospace;
+  --transition:   0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background: linear-gradient(160deg, var(--bg-from) 0%, var(--bg-to) 60%, #f5fdfb 100%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  padding: 40px 20px 60px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── App Container ─────────────────────────────────────────────── */
+#app {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ── Header ────────────────────────────────────────────────────── */
+.header {
+  text-align: center;
+  padding: 8px 0 4px;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--mint-deep);
+  letter-spacing: -0.3px;
+}
+.logo svg { width: 28px; height: 28px; }
+
+/* ── Input Zone ────────────────────────────────────────────────── */
+.input-zone {
+  background: var(--card);
+  border-radius: var(--radius-card);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  transition: all var(--transition);
+}
+.input-zone.compact { padding: 16px 20px; }
+
+.url-row { display: flex; gap: 10px; }
+
+#url-input {
+  flex: 1;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-in);
+  padding: 14px 18px;
+  font-size: 15px;
+  font-family: var(--font);
+  color: var(--text);
+  background: #fafcfb;
+  outline: none;
+  transition: border var(--transition), box-shadow var(--transition);
+}
+#url-input:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(78,205,196,0.15);
+}
+#url-input::placeholder { color: var(--text-muted); }
+
+#fetch-btn {
+  flex-shrink: 0;
+  padding: 14px 24px;
+  border: none;
+  border-radius: var(--radius-in);
+  background: var(--mint);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: background var(--transition), transform 0.15s;
+  white-space: nowrap;
+}
+#fetch-btn:hover { background: var(--mint-deep); }
+#fetch-btn:active { transform: scale(0.97); }
+#fetch-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.platforms {
+  display: flex; gap: 14px; justify-content: center;
+  margin-top: 18px; flex-wrap: wrap;
+}
+.platform-badge {
+  font-size: 12.5px; color: var(--text-sub);
+  background: var(--mint-light); padding: 5px 12px;
+  border-radius: 20px; font-weight: 500;
+}
+
+/* ── Cookie toggle ─────────────────────────────────────────────── */
+.cookie-toggle {
+  text-align: center; margin-top: 14px;
+}
+.cookie-toggle a {
+  font-size: 12.5px; color: var(--text-muted);
+  text-decoration: none; cursor: pointer;
+  border-bottom: 1px dashed var(--text-muted);
+}
+.cookie-toggle a:hover { color: var(--text-sub); }
+.cookie-area { margin-top: 10px; }
+.cookie-area textarea {
+  width: 100%; height: 80px; padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-in);
+  font-size: 11px; font-family: var(--mono);
+  color: var(--text-sub); background: #fafcfb;
+  resize: vertical; outline: none;
+  transition: border var(--transition);
+}
+.cookie-area textarea:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(78,205,196,0.15);
+}
+.cookie-hint {
+  font-size: 11px; color: var(--text-muted);
+  margin-top: 4px;
+}
+.cookie-hint a { color: var(--mint-deep); }
+
+/* ── Card ──────────────────────────────────────────────────────── */
+.card {
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  animation: cardIn 0.4s var(--transition);
+}
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Info Card — Two-column layout ─────────────────────────────── */
+.info-card {
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+}
+
+/* Left column: thumbnail + meta */
+.info-left {
+  width: 340px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: #fafdfc;
+}
+.info-left .thumb-wrap {
+  position: relative;
+  background: #eef5f3;
+  overflow: hidden;
+  min-height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.info-left .thumb-wrap img {
+  width: 100%;
+  display: block;
+  min-height: 190px;
+  object-fit: cover;
+}
+.info-left .thumb-wrap img.broken {
+  display: none;
+}
+.thumb-placeholder {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-muted);
+  padding: 40px 20px;
+  text-align: center;
+}
+.thumb-placeholder.visible {
+  display: flex;
+}
+.thumb-placeholder .ph-icon {
+  font-size: 36px;
+  line-height: 1;
+  opacity: 0.5;
+}
+.thumb-placeholder .ph-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-sub);
+}
+.thumb-placeholder .ph-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.info-left .duration-badge {
+  position: absolute;
+  bottom: 10px; right: 10px;
+  background: rgba(0,0,0,0.7); color: #fff;
+  padding: 3px 9px; border-radius: 6px;
+  font-size: 12.5px; font-weight: 500;
+}
+.info-left .info-body { padding: 18px 20px; flex: 1; }
+.info-left .info-body h2 {
+  font-size: 15px; font-weight: 700; color: var(--text);
+  line-height: 1.4; margin-bottom: 10px;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.info-left .meta {
+  display: flex; gap: 12px; font-size: 13px;
+  color: var(--text-sub); flex-wrap: wrap;
+}
+
+/* Right column: formats + download + progress */
+.info-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+
+.info-right .section-title {
+  font-size: 13px; font-weight: 600;
+  color: var(--text-sub); margin-bottom: 10px;
+  letter-spacing: 0.3px;
+}
+
+.format-list {
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: 280px; overflow-y: auto;
+  margin-bottom: 16px;
+}
+
+.format-option {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-btn);
+  cursor: pointer; transition: all 0.2s;
+  font-size: 13px; user-select: none;
+}
+.format-option:hover { border-color: var(--mint); background: #fafffe; }
+.format-option.selected {
+  border-color: var(--mint); background: var(--mint-light);
+}
+.format-option .fmt-res {
+  font-weight: 600; color: var(--text);
+  min-width: 72px; font-size: 13px;
+}
+.format-option .fmt-detail {
+  color: var(--text-sub); font-size: 12px; flex: 1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.format-option .fmt-size {
+  color: var(--text-muted); font-size: 11.5px;
+  font-family: var(--mono); white-space: nowrap;
+}
+.format-option .fmt-check {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--border); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.format-option.selected .fmt-check {
+  border-color: var(--mint); background: var(--mint);
+}
+.format-option.selected .fmt-check::after {
+  content: "✓"; color: #fff; font-size: 10px; font-weight: 700;
+}
+
+#download-btn {
+  width: 100%; padding: 13px;
+  border: none; border-radius: var(--radius-btn);
+  background: var(--mint); color: #fff;
+  font-size: 15px; font-weight: 700;
+  font-family: var(--font); cursor: pointer;
+  transition: background var(--transition), transform 0.15s;
+}
+#download-btn:hover { background: var(--mint-deep); }
+#download-btn:active { transform: scale(0.98); }
+#download-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+#download-btn.drm-disabled {
+  opacity: 0.55; cursor: not-allowed;
+  background: #e2e8f0 !important;
+  color: #94a3b8;
+}
+
+/* ── Inline progress (inside info-right) ────────────────────────── */
+.progress-inline { margin-top: 16px; }
+.progress-inline .pct {
+  font-size: 36px; font-weight: 800; color: var(--mint);
+  font-family: var(--mono); letter-spacing: -1px;
+  text-align: center; line-height: 1;
+}
+.progress-inline .status-label {
+  font-size: 13px; color: var(--text-sub);
+  text-align: center; margin: 4px 0 12px;
+}
+.progress-bar-track {
+  height: 6px; background: #eef5f3;
+  border-radius: 3px; overflow: hidden; margin-bottom: 16px;
+}
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--mint), #6ee7db);
+  border-radius: 3px; transition: width 0.3s ease-out;
+  width: 0%;
+}
+.progress-inline .stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 8px; margin-bottom: 14px;
+}
+.progress-inline .stat-item { text-align: center; }
+.progress-inline .stat-value {
+  font-family: var(--mono); font-size: 13px;
+  font-weight: 700; color: var(--text);
+  margin-bottom: 2px; word-break: break-all;
+}
+.progress-inline .stat-label {
+  font-size: 11px; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.3px;
+}
+#done-download-link {
+  display: block; text-align: center;
+  padding: 12px 24px; border-radius: var(--radius-btn);
+  background: var(--mint); color: #fff;
+  font-size: 14px; font-weight: 700;
+  font-family: var(--font); text-decoration: none;
+  transition: background var(--transition);
+}
+#done-download-link:hover { background: var(--mint-deep); }
+
+/* ── Error Card ────────────────────────────────────────────────── */
+.error-card {
+  background: #fff5f5; border: 1px solid #fecaca;
+  border-radius: var(--radius-card); padding: 20px 24px;
+  display: flex; gap: 12px; align-items: flex-start;
+  animation: cardIn 0.3s var(--transition);
+}
+.error-card.warning {
+  background: #fffdf5; border: 1px solid #fde68a;
+}
+.error-card .err-icon { font-size: 20px; flex-shrink: 0; line-height: 1; }
+.error-card .err-msg { color: #b91c1c; font-size: 14px; line-height: 1.5; }
+.error-card.warning .err-msg { color: #92400e; }
+
+/* ── Utility ───────────────────────────────────────────────────── */
+.hidden { display: none !important; }
+.spinner {
+  display: inline-block; width: 18px; height: 18px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff; border-radius: 50%;
+  animation: spin 0.6s linear infinite; vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Responsive ────────────────────────────────────────────────── */
+@media (max-width: 700px) {
+  .info-card { flex-direction: column; }
+  .info-left { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+  .info-left .thumb-wrap img { max-height: 220px; }
+  .format-list { max-height: 200px; }
+  .progress-inline .stats { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 420px) {
+  .url-row { flex-direction: column; }
+  #fetch-btn { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/></svg>
+      VideoDL
+    </div>
+  </div>
+
+  <!-- Input Zone -->
+  <div id="input-zone" class="input-zone">
+    <div class="url-row">
+      <input id="url-input" type="text" placeholder="粘贴视频链接…" autocomplete="off" autofocus>
+      <button id="fetch-btn" onclick="App.fetchInfo()">获取信息</button>
+    </div>
+    <div class="platforms" id="platforms">
+      <span class="platform-badge">YouTube</span>
+      <span class="platform-badge">TikTok</span>
+      <span class="platform-badge">Bilibili</span>
+      <span class="platform-badge">Twitter / X</span>
+      <span class="platform-badge">Instagram</span>
+    </div>
+    <div class="cookie-toggle">
+      <a onclick="document.getElementById('cookie-area').classList.toggle('hidden')">⚙ 需要 YouTube 登录？设置 Cookie</a>
+    </div>
+    <div class="cookie-area hidden" id="cookie-area">
+      <textarea id="cookies-input" placeholder="粘贴浏览器导出的 Netscape 格式 Cookie…"></textarea>
+      <div class="cookie-hint">
+        使用 <a href="https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc" target="_blank">Get cookies.txt</a> 插件导出 · 粘贴到上方文本框
+        · ⚠️ VIP 付费 / DRM 加密内容无法下载
+      </div>
+    </div>
+  </div>
+
+  <!-- Info Card (hidden initially) — two columns -->
+  <div id="info-card" class="card info-card hidden">
+    <!-- Left: thumbnail + meta -->
+    <div class="info-left">
+      <div class="thumb-wrap">
+        <img id="thumbnail" src="" alt="视频封面"
+             onerror="this.classList.add('broken');document.getElementById('thumb-placeholder').classList.add('visible')"
+             onload="this.classList.remove('broken');document.getElementById('thumb-placeholder').classList.remove('visible')">
+        <div class="thumb-placeholder" id="thumb-placeholder">
+          <span class="ph-icon">🖼</span>
+          <span class="ph-text">暂未获取到封面</span>
+          <span class="ph-sub" id="thumb-hint">该视频可能需要登录 Cookie</span>
+        </div>
+        <span class="duration-badge" id="duration-badge"></span>
+      </div>
+      <div class="info-body">
+        <h2 id="video-title"></h2>
+        <div class="meta">
+          <span id="uploader-name"></span>
+          <span id="extractor-name"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: formats + download + inline progress -->
+    <div class="info-right">
+      <div id="right-formats">
+        <div class="section-title">选择画质</div>
+        <div class="format-list" id="format-list"></div>
+        <button id="download-btn" onclick="App.startDownload()">开始下载</button>
+      </div>
+
+      <!-- DRM notice -->
+      <div id="right-drm" class="hidden" style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;">
+        <div>
+          <div style="font-size:48px;margin-bottom:12px;">🔒</div>
+          <div style="font-size:15px;font-weight:600;color:var(--text-sub);">该视频受 DRM 保护</div>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">无法下载</div>
+        </div>
+      </div>
+
+      <!-- Inline progress (hidden initially) -->
+      <div id="right-progress" class="hidden">
+        <div class="section-title">下载进度</div>
+        <div class="progress-inline">
+          <div class="pct" id="pct">0%</div>
+          <div class="status-label" id="status-label">准备下载…</div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progress-bar-fill"></div>
+          </div>
+          <div class="stats">
+            <div class="stat-item">
+              <div class="stat-value" id="stat-speed">—</div>
+              <div class="stat-label">速度</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="stat-eta">—</div>
+              <div class="stat-label">剩余时间</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="stat-downloaded">—</div>
+              <div class="stat-label">已下载</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="stat-total">—</div>
+              <div class="stat-label">总大小</div>
+            </div>
+          </div>
+          <div id="done-area" class="hidden">
+            <a id="done-download-link" href="#" download>⬇ 下载视频到本地</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error Card (hidden initially) -->
+  <div id="error-card" class="error-card hidden">
+    <span class="err-icon">⚠️</span>
+    <span class="err-msg" id="error-msg"></span>
+  </div>
+
+</div>
+
+<script>
+// ── Helpers ─────────────────────────────────────────────────────────
+const F = {
+  bytes(n) {
+    if (n == null) return '—';
+    for (const u of ['B','KiB','MiB','GiB','TiB']) {
+      if (n < 1024) return n.toFixed(1) + ' ' + u;
+      n /= 1024;
+    }
+    return n.toFixed(1) + ' PiB';
+  },
+  duration(sec) {
+    if (sec == null) return '';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  },
+  eta(sec) {
+    if (sec == null) return '—';
+    if (sec < 60) return sec + ' 秒';
+    if (sec < 3600) return Math.floor(sec/60) + ' 分 ' + (sec%60) + ' 秒';
+    return Math.floor(sec/3600) + ' 时 ' + Math.floor((sec%3600)/60) + ' 分';
+  },
+};
+
+// ── App State ────────────────────────────────────────────────────────
+const App = {
+  videoInfo: null,
+  downloadId: null,
+  eventSource: null,
+  selectedFormat: 'bestvideo+bestaudio/best',
+  pollingTimer: null,
+
+  showError(msg, isWarning) {
+    const ec = document.getElementById('error-card');
+    document.getElementById('error-msg').textContent = msg;
+    ec.classList.remove('hidden');
+    ec.classList.toggle('warning', !!isWarning);
+    ec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  },
+
+  // ── Fetch video info ──────────────────────────────────────────
+  async fetchInfo() {
+    const url = document.getElementById('url-input').value.trim();
+    if (!url) return;
+
+    const btn = document.getElementById('fetch-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 获取中…';
+
+    try {
+      const res = await fetch('/api/info', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url,
+          cookies: document.getElementById('cookies-input').value,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || '无法获取视频信息');
+      }
+      this.videoInfo = await res.json();
+      this.renderInfo();
+
+      // Show DRM warning from backend if present
+      // If DRM/VIP detected, hide formats + button, show simple message
+      const dlBtn = document.getElementById('download-btn');
+      const rf = document.getElementById('right-formats');
+      const rp = document.getElementById('right-progress');
+      const rd = document.getElementById('right-drm');
+      if (this.videoInfo.warning) {
+        rf.classList.add('hidden');
+        rp.classList.add('hidden');
+        dlBtn.classList.add('hidden');
+        rd.classList.remove('hidden');
+        document.getElementById('thumb-hint').classList.add('hidden');
+        this.showError(this.videoInfo.warning, true);
+      } else {
+        rf.classList.remove('hidden');
+        rp.classList.add('hidden');
+        dlBtn.classList.remove('hidden');
+        rd.classList.add('hidden');
+        document.getElementById('thumb-hint').classList.remove('hidden');
+        dlBtn.disabled = false;
+        dlBtn.classList.remove('drm-disabled');
+        dlBtn.textContent = '开始下载';
+      }
+
+      document.getElementById('platforms').classList.add('hidden');
+      document.getElementById('input-zone').classList.add('compact');
+      document.getElementById('info-card').classList.remove('hidden');
+
+      // Reset right panel to format mode
+      document.getElementById('right-formats').classList.remove('hidden');
+      document.getElementById('right-progress').classList.add('hidden');
+      document.getElementById('done-area').classList.add('hidden');
+      document.getElementById('error-card').classList.add('hidden');
+
+      // Reset progress display
+      document.getElementById('pct').textContent = '0%';
+      document.getElementById('progress-bar-fill').style.width = '0%';
+      document.getElementById('status-label').textContent = '准备下载…';
+      document.getElementById('download-btn').disabled = false;
+      document.getElementById('download-btn').textContent = '开始下载';
+    } catch (e) {
+      this.showError(e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '获取信息';
+    }
+  },
+
+  // ── Render info card ──────────────────────────────────────────
+  renderInfo() {
+    const info = this.videoInfo;
+    // Reset thumbnail state
+    const img = document.getElementById('thumbnail');
+    img.classList.remove('broken');
+    document.getElementById('thumb-placeholder').classList.remove('visible');
+
+    const thumbUrl = info.thumbnail
+      ? '/api/thumbnail?url=' + encodeURIComponent(info.thumbnail) : '';
+    img.src = thumbUrl;
+    document.getElementById('video-title').textContent = info.title || '未知标题';
+    document.getElementById('uploader-name').textContent = info.uploader ? '👤 ' + info.uploader : '';
+    document.getElementById('extractor-name').textContent = info.extractor || '';
+    document.getElementById('duration-badge').textContent = F.duration(info.duration);
+    this.renderFormats(info.formats || []);
+  },
+
+  // ── Render format selector ────────────────────────────────────
+  renderFormats(formats) {
+    const container = document.getElementById('format-list');
+    container.innerHTML = '';
+
+    const bestOption = {
+      format_id: 'bestvideo+bestaudio/best',
+      resolution: '最佳质量', format_note: '自动选择最优',
+      ext: 'mp4', filesize: null,
+      vcodec: 'auto', acodec: 'auto',
+    };
+
+    const tagged = formats.map(f => {
+      const hasVideo = f.vcodec && f.vcodec !== 'none';
+      const hasAudio = f.acodec && f.acodec !== 'none';
+      let kind = 'unknown';
+      if (hasVideo && hasAudio) kind = 'video';
+      else if (hasVideo && !hasAudio) kind = 'video-only';
+      else if (!hasVideo && hasAudio) kind = 'audio-only';
+      return { ...f, _kind: kind };
+    });
+
+    const seen = new Set();
+    const allOpts = [bestOption];
+    for (const kind of ['video', 'video-only', 'audio-only']) {
+      for (const f of tagged) {
+        if (f._kind !== kind) continue;
+        const key = f.resolution || f.format_note || f.format_id;
+        if (!seen.has(key)) { seen.add(key); allOpts.push(f); }
+      }
+    }
+
+    this.selectedFormat = allOpts[0].format_id;
+
+    allOpts.forEach((f, idx) => {
+      const div = document.createElement('div');
+      div.className = 'format-option' + (idx === 0 ? ' selected' : '');
+
+      let res = f.resolution || f.format_note || '未知';
+      if (f._kind === 'video-only') res += ' (仅视频)';
+      if (f._kind === 'audio-only') res += ' (仅音频)';
+
+      const detail = [f.ext, f.format_note, f.fps ? f.fps + 'fps' : '']
+        .filter(Boolean).join(' · ');
+      const size = f.filesize ? F.bytes(f.filesize)
+        : (f.filesize_approx ? '≈' + F.bytes(f.filesize_approx) : '');
+
+      div.innerHTML = `
+        <span class="fmt-res">${res}</span>
+        <span class="fmt-detail">${detail}</span>
+        <span class="fmt-size">${size}</span>
+        <span class="fmt-check"></span>
+      `;
+
+      div.addEventListener('click', () => {
+        container.querySelectorAll('.format-option').forEach(el => el.classList.remove('selected'));
+        div.classList.add('selected');
+        this.selectedFormat = f.format_id;
+      });
+
+      container.appendChild(div);
+    });
+  },
+
+  // ── Start download — keep info card, show progress inline ─────
+  async startDownload() {
+    const url = document.getElementById('url-input').value.trim();
+    if (!url || !this.selectedFormat) return;
+
+    const btn = document.getElementById('download-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 启动中…';
+    document.getElementById('error-card').classList.add('hidden');
+
+    try {
+      const res = await fetch('/api/download', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url,
+          format_id: this.selectedFormat,
+          cookies: document.getElementById('cookies-input').value,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || '下载失败');
+      }
+      const data = await res.json();
+      this.downloadId = data.download_id;
+
+      // Switch right panel from formats to progress — keep info card visible
+      document.getElementById('right-formats').classList.add('hidden');
+      document.getElementById('right-progress').classList.remove('hidden');
+      document.getElementById('done-area').classList.add('hidden');
+      document.getElementById('pct').textContent = '0%';
+      document.getElementById('progress-bar-fill').style.width = '0%';
+      document.getElementById('status-label').textContent = '准备下载…';
+
+      this.connectSSE();
+    } catch (e) {
+      this.showError(e.message);
+      btn.disabled = false;
+      btn.textContent = '开始下载';
+    }
+  },
+
+  // ── SSE connection ─────────────────────────────────────────────
+  connectSSE() {
+    this.disconnect();
+    const es = new EventSource('/api/progress/' + this.downloadId);
+    this.eventSource = es;
+
+    es.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        this.handleProgress(data);
+        if (data.status === 'finished' || data.status === 'error') {
+          es.close(); this.eventSource = null;
+        }
+        this.resetPollingFallback();
+      } catch (_) {}
+    };
+
+    es.onerror = () => {
+      es.close(); this.eventSource = null;
+      this.startPolling();
+    };
+
+    this._sseTimeout = setTimeout(() => {
+      if (this.eventSource) { this.eventSource.close(); this.eventSource = null; this.startPolling(); }
+    }, 3000);
+  },
+
+  // ── Polling fallback ───────────────────────────────────────────
+  startPolling() {
+    if (this.pollingTimer) return;
+    const poll = async () => {
+      try {
+        const res = await fetch('/api/downloads/' + this.downloadId + '/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        this.handleProgress(data);
+        if (data.status === 'finished' || data.status === 'error') this.stopPolling();
+      } catch (_) {}
+    };
+    this.pollingTimer = setInterval(poll, 1000);
+    poll();
+  },
+
+  stopPolling() { if (this.pollingTimer) { clearInterval(this.pollingTimer); this.pollingTimer = null; } },
+  resetPollingFallback() { if (this._sseTimeout) { clearTimeout(this._sseTimeout); this._sseTimeout = null; } },
+
+  disconnect() {
+    this.resetPollingFallback(); this.stopPolling();
+    if (this.eventSource) { this.eventSource.close(); this.eventSource = null; }
+  },
+
+  // ── Handle progress — update inline progress in right panel ───
+  handleProgress(data) {
+    const pct = Math.round(data.progress || 0);
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('progress-bar-fill').style.width = pct + '%';
+    document.getElementById('stat-speed').textContent = data.speed || '—';
+    document.getElementById('stat-eta').textContent = F.eta(data.eta);
+    document.getElementById('stat-downloaded').textContent = F.bytes(data.downloaded_bytes);
+    document.getElementById('stat-total').textContent = data.total_bytes ? F.bytes(data.total_bytes) : '未知';
+
+    const statusMap = {
+      queued: '排队中…', downloading: '下载中…', processing: '处理中（合并音视频）…',
+      finished: '✅ 下载完成', error: '❌ 下载失败',
+    };
+    document.getElementById('status-label').textContent = statusMap[data.status] || data.status;
+
+    if (data.status === 'finished') {
+      document.getElementById('done-download-link').href = '/api/downloads/' + this.downloadId;
+      document.getElementById('done-area').classList.remove('hidden');
+      document.getElementById('download-btn').disabled = false;
+      document.getElementById('download-btn').textContent = '开始下载';
+    }
+
+    if (data.status === 'error') {
+      this.showError(data.error || '下载过程中发生未知错误');
+      document.getElementById('download-btn').disabled = false;
+      document.getElementById('download-btn').textContent = '开始下载';
+    }
+  },
+};
+
+// ── Init ─────────────────────────────────────────────────────────────
+document.getElementById('url-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') App.fetchInfo();
+});
+</script>
+</body>
+</html>
